@@ -55,3 +55,14 @@ No test framework, runner, fixtures, or coverage config exists. When the stack i
 - TypeScript: a runner such as Vitest (`npx vitest run`) with `*.test.ts` beside modules.
 
 The highest-value tests are packer filtering (node_modules/lockfiles/binaries excluded), JSON schema validation of model output, and end-to-end generation of a valid single-file `report.html`.
+
+## Project Memory
+Agents in this repository keep durable memory in the omp `mnemopi` backend, enabled by `.omp/config.yml` and scoped to this project. The sticky rule in `.omp/RULES.md` is authoritative; this section explains it.
+
+- **Recall first:** before planning or editing, `recall` the task area (for example `recall("packer size caps")`). Memory is heuristic context: verify it against the current repo before acting.
+- **One entry per change or plan:** after a completed change or an approved plan, call `retain` once with
+  `[<change|plan>] <area>: <what changed or was decided> | files: <paths> | why: <reason or constraint>`.
+  Do not write one entry per file, and do not record routine tool output.
+- **Update, don't duplicate:** `recall` returns ids; `read memory://<id>` the full row, then `memory_edit update` when an older entry is now stale. Use `invalidate` for superseded history, `forget` only for junk.
+- **Never store secrets:** no API keys, tokens, or `.env` values, even though the backend redacts recognizable secrets.
+- **Scope:** entries are project-scoped to `auditverse`; nothing is shared with other projects.
