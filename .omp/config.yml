@@ -1,0 +1,9 @@
+memory:
+  backend: mnemopi
+
+mnemopi:
+  scoping: per-project
+  autoRecall: true
+  autoRetain: true
+  retainEveryNTurns: 1
+  recallLimit: 8
