@@ -21,6 +21,9 @@ const (
 	errorBodyLimit = 4096
 )
 
+// KnownModels are the model IDs offered by the interactive wizard.
+var KnownModels = []string{DefaultModel}
+
 type Client struct {
 	BaseURL         string
 	APIKey          string
