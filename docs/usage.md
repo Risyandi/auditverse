@@ -41,6 +41,17 @@ export SUBQ_API_KEY=sk-...
 
 Then open `report.html` in a browser.
 
+## Interactive mode
+
+Running `auditverse` with no flags at all opens a wizard (branding banner, arrow-key menus) that asks for the repository, the report path, the model (or the SubQ API key, saved to `.env` if none is configured), the reasoning effort and whether to dry run. Flags skip the matching questions, and `-interactive` forces the wizard even when other flags are passed:
+
+```sh
+./bin/auditverse                          # wizard
+./bin/auditverse -interactive -repo .     # wizard, but never asks for the repo
+```
+
+Ctrl+C cancels the wizard with `wizard cancelled` and no report is written.
+
 The output is one self-contained HTML file (inline CSS/JS, no external assets), so it is easy to share. It can still contain snippets from the audited repo, so do not share a report of a repo that contains real secrets.
 
 ## Flags
@@ -57,6 +68,7 @@ The output is one self-contained HTML file (inline CSS/JS, no external assets), 
 | `-max-total-bytes` | `8000000` | Cap on total packed bytes |
 | `-dry-run` | `false` | Print what would be sent, without calling the API |
 | `-prompt-out` | empty | Write the assembled prompt to this file (with `-dry-run`) |
+| `-interactive` | `false` | Ask for options interactively, even when other flags are given |
 
 ## Dry run before spending tokens
 
