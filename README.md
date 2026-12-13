@@ -1,22 +1,49 @@
 # auditverse
-One prompt and generates an interactive single-file HTML visual report
 
-### 1. Whole-Repo Auditor (CLI + Static HTML Report)
+Whole-repo auditor: packs a repository into one prompt and generates an interactive single-file HTML report that maps environment & secret leaks and config drift.
+
+## Quick start
+
+```sh
+export SUBQ_API_KEY=sk-...        # PowerShell: $env:SUBQ_API_KEY="sk-..."
+go build -o bin/auditverse ./cmd/auditverse
+./bin/auditverse -repo /path/to/repo -out report.html   # then open report.html
+```
+
+Dry run first if you want to see what would be sent: `./bin/auditverse -repo . -dry-run`.
+
+Full guide: [docs/usage.md](docs/usage.md) (requirements, every flag, skip reasons, what the report contains, error messages).
+
+## How it works
+
+1. Walk the target repo and pack it, dropping noise (`node_modules`, lockfiles, binaries) and capping size.
+2. Assemble one prompt that requires structured JSON output.
+3. Send it to the SubQ Savant model.
+4. Parse and validate the JSON findings.
+5. Render `report.html`: dark-mode, interactive, one self-contained file.
+
+## Contest submission (SubQ ContextMax)
+
+### Whole-Repo Auditor (CLI + Static HTML Report)
+
 Identification of environment & secret leaks + Config Drift
+
 * **Build time:** ~12–16 hours
 * **Prize track:** Best Coding Application ($5,000) or Grand Prize ($20,000)
 * **What it does:** A lightweight Go or TypeScript CLI that packs an entire repo (Dockerfiles, `docker-compose.yml`, Nginx configs, `.env.example`, CI workflows, and application source) into one prompt and generates an interactive single-file HTML visual report.
 
 **What it catches that RAG/linters miss:**
+
 * Env vars referenced in code (`process.env.X` / `os.Getenv`) that are missing from `docker-compose.yml` or `.env.example`.
 * Port mismatches between Nginx reverse proxy configs, Docker containers, and backend listeners.
 * Hardcoded fallback secrets or dangerous default flags buried across different services.
 
 **Why it's fast to ship:** No database, no auth, no cloud hosting needed—just a CLI binary/npx package that outputs `report.html` (like the `repo-xray` visual map shown in the contest example).
 
----
-
 ### Suggested 72-Hour Execution Time Plan
+
+Original submission plan, kept for context.
+
 1. **Tonight – Sunday Night (Dec 12–13): Core Engine & Free Savant Testing**
     * Grab your [SubQ API](https://console.subq.ai/) key while Savant is free through Dec 13.
     * Build the repo/doc packer (stripping `node_modules`, lockfiles, and binaries to maximize signal density) and lock in a structured JSON output prompt.
