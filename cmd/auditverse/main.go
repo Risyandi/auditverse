@@ -8,7 +8,9 @@ import (
 	"os"
 
 	"github.com/Risyandi/auditverse/internal/audit"
+	"github.com/Risyandi/auditverse/internal/cli"
 	"github.com/Risyandi/auditverse/internal/subq"
+	"golang.org/x/term"
 )
 
 func main() {
@@ -20,6 +22,7 @@ func main() {
 
 func run() error {
 	var opts audit.Options
+	interactive := flag.Bool("interactive", false, "ask for options interactively")
 	flag.StringVar(&opts.Repo, "repo", ".", "repository to audit")
 	flag.StringVar(&opts.Out, "out", "report.html", "HTML report path")
 	flag.StringVar(&opts.Model, "model", subq.DefaultModel, "SubQ model ID")
@@ -37,6 +40,26 @@ func run() error {
 		flag.PrintDefaults()
 	}
 	flag.Parse()
+
+	if *interactive || flag.NFlag() == 0 {
+		// Unset flags stay at their defaults, so hand the wizard zero values
+		// for everything the user did not pass and never ask those again.
+		wizardOpts := opts
+		set := map[string]bool{}
+		flag.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		for name, field := range map[string]*string{
+			"repo": &wizardOpts.Repo, "out": &wizardOpts.Out,
+			"model": &wizardOpts.Model, "reasoning": &wizardOpts.ReasoningEffort,
+		} {
+			if !set[name] {
+				*field = ""
+			}
+		}
+		var err error
+		if opts, err = cli.Wizard(wizardOpts, term.IsTerminal(int(os.Stdin.Fd()))); err != nil {
+			return err
+		}
+	}
 
 	return audit.Run(context.Background(), opts)
 }
