@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="title">auditverse report</title>
+<script>
+  try {
+    var saved = localStorage.getItem("auditverse-theme");
+    document.documentElement.dataset.theme = saved || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  } catch (e) {}
+</script>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b0d10;
+    --surface: #14171c;
+    --surface-2: #1b1f26;
+    --border: #272c35;
+    --fg: #e6e9ef;
+    --muted: #9aa4b2;
+    --accent: #6ea8fe;
+    --critical: #ff5d5d;
+    --high: #ff9f43;
+    --medium: #ffd166;
+    --low: #4ec9b0;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --surface-2: #eef1f5;
+    --border: #d5dbe4;
+    --fg: #12151a;
+    --muted: #59636f;
+    --accent: #1f5fd0;
+    --critical: #c02525;
+    --high: #a2540a;
+    --medium: #8a6500;
+    --low: #0f7565;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0 auto;
+    padding: 2rem 1.25rem 4rem;
+    max-width: 62rem;
+    background: var(--bg);
+    color: var(--fg);
+    font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial, sans-serif;
+  }
+  h1 { margin: 0; font-size: 1.5rem; letter-spacing: -0.01em; }
+  h2 { margin: 2rem 0 0.75rem; font-size: 1.05rem; font-weight: 600; }
+  a { color: var(--accent); }
+  code, pre { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; }
+  header { border-bottom: 1px solid var(--border); padding-bottom: 1.25rem; }
+  .headline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+  .repo { margin: 0.35rem 0 1rem; color: var(--muted); word-break: break-all; }
+  .overview { margin: 0 0 1rem; max-width: 60ch; }
+  .meta {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 0.5rem 1.25rem;
+    margin: 0;
+    font-size: 0.82rem;
+  }
+  .meta div { display: flex; flex-direction: column; gap: 0.1rem; }
+  .meta dt { color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.68rem; }
+  .meta dd { margin: 0; overflow-wrap: anywhere; }
+  .services { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+  .services li { border: 1px solid var(--border); border-radius: 999px; padding: 0.1rem 0.6rem; font-size: 0.8rem; color: var(--muted); }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+    gap: 0.75rem;
+    margin: 1.5rem 0 0;
+  }
+  .stat {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+  }
+  .stat-value { display: block; font-size: 1.6rem; font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .stat-label { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.07em; }
+  .stat[data-count="critical"] .stat-value { color: var(--critical); }
+  .stat[data-count="high"] .stat-value { color: var(--high); }
+  .stat[data-count="medium"] .stat-value { color: var(--medium); }
+  .stat[data-count="low"] .stat-value { color: var(--low); }
+
+  .analytics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.75rem; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 0.85rem 1rem; }
+  .panel h3 { margin: 0 0 0.6rem; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+  .chart { max-height: 12rem; overflow-y: auto; }
+  .bar-row { display: grid; grid-template-columns: 7rem 1fr auto; align-items: center; gap: 0.5rem; margin: 0.2rem 0; font-size: 0.8rem; }
+  .bar-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+  .bar-row:has([aria-pressed="true"]) .name { color: var(--fg); font-weight: 600; }
+  .bar-row .num { min-width: 1.5rem; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .track { position: relative; height: 0.6rem; background: var(--surface-2); border-radius: 999px; }
+  .bar { position: absolute; inset: 0 auto 0 0; min-width: 2px; border: 0; padding: 0; border-radius: 999px; background: var(--accent); }
+  button.bar { cursor: pointer; }
+  button.bar:hover { filter: brightness(1.2); }
+  .bar[data-sev="critical"] { background: var(--critical); }
+  .bar[data-sev="high"] { background: var(--high); }
+  .bar[data-sev="medium"] { background: var(--medium); }
+  .bar[data-sev="low"] { background: var(--low); }
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 1.5rem 0 1rem;
+    padding: 0.85rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .filters .group { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+  .filters .group-label { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; margin-right: 0.15rem; }
+  .chip {
+    font: inherit;
+    font-size: 0.8rem;
+    color: var(--muted);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 0.25rem 0.7rem;
+    cursor: pointer;
+  }
+  select.chip { padding-right: 0.45rem; }
+  .chip:hover { color: var(--fg); border-color: var(--muted); }
+  .chip[aria-pressed="true"] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+  .search { margin-left: auto; display: flex; align-items: center; gap: 0.5rem; }
+  .search label { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; }
+  .search input {
+    font: inherit;
+    font-size: 0.85rem;
+    color: var(--fg);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.35rem 0.6rem;
+    min-width: 14rem;
+  }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .finding {
+    --sev: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--sev);
+    border-radius: 10px;
+    padding: 1rem 1.15rem;
+    margin-bottom: 0.85rem;
+  }
+  .finding[data-severity="critical"] { --sev: var(--critical); }
+  .finding[data-severity="high"] { --sev: var(--high); }
+  .finding[data-severity="medium"] { --sev: var(--medium); }
+  .finding[data-severity="low"] { --sev: var(--low); }
+  .finding-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; }
+  .finding-id { color: var(--muted); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+  .finding h3 { margin: 0; font-size: 1rem; font-weight: 620; }
+  .badges { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.5rem 0 0; padding: 0; list-style: none; }
+  .badges li { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; border-radius: 999px; padding: 0.1rem 0.55rem; border: 1px solid var(--border); color: var(--muted); }
+  .badges .severity { color: var(--sev); border-color: var(--sev); }
+  .finding p { margin: 0.7rem 0 0; }
+  .finding .label { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; }
+  .files { margin: 0.3rem 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .files li { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.78rem; color: var(--fg); background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 0.05rem 0.45rem; }
+  pre.evidence {
+    margin: 0.35rem 0 0;
+    padding: 0.7rem 0.85rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 0.8rem;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .empty { color: var(--muted); border: 1px dashed var(--border); border-radius: 10px; padding: 2rem; text-align: center; }
+  [hidden] { display: none !important; }
+  footer { margin-top: 2.5rem; color: var(--muted); font-size: 0.75rem; border-top: 1px solid var(--border); padding-top: 1rem; }
+  @media (max-width: 640px) {
+    body { padding: 1.25rem 0.9rem 3rem; }
+    .search { margin-left: 0; width: 100%; }
+    .search input { min-width: 0; width: 100%; }
+    .bar-row { grid-template-columns: 5.5rem 1fr auto; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="headline">
+    <h1 data-i18n="title">auditverse report</h1>
+    <div class="controls">
+      <button type="button" class="chip" id="theme">☾ dark</button>
+      <select class="chip" id="lang" aria-label="language">
+        <option value="en">English</option>
+        <option value="id">Bahasa Indonesia</option>
+      </select>
+    </div>
+  </div>
+  <p class="repo"><span data-i18n="repo">repo</span> {{ .Page.Meta.Repo }}</p>
+  {{ with .Page.Report.Summary.Overview }}<p class="overview">{{ . }}</p>{{ end }}
+  {{ with .Page.Report.Summary.Services }}
+  <ul class="services">
+    {{ range . }}<li>{{ . }}</li>{{ end }}
+  </ul>
+  {{ end }}
+  <dl class="meta">
+    <div><dt data-i18n="generated">generated</dt><dd>{{ .Page.Meta.GeneratedAt }}</dd></div>
+    <div><dt data-i18n="model">model</dt><dd>{{ .Page.Meta.Model }}</dd></div>
+    <div><dt data-i18n="files_packed">files packed</dt><dd>{{ .Page.Meta.FilesPacked }} ({{ .Page.Meta.BytesPacked }} bytes)</dd></div>
+    <div><dt data-i18n="tokens">tokens</dt><dd><span data-i18n="in">in</span> {{ .Page.Meta.PromptTokens }} / <span data-i18n="out">out</span> {{ .Page.Meta.CompletionTokens }}</dd></div>
+  </dl>
+</header>
+
+<main>
+  <section class="stats" data-i18n-label="counts" aria-label="Finding counts">
+    <div class="stat" data-count="total"><span class="stat-value">0</span><span class="stat-label" data-i18n="total">total</span></div>
+    <div class="stat" data-count="critical"><span class="stat-value">0</span><span class="stat-label" data-label-key="severity.critical">critical</span></div>
+    <div class="stat" data-count="high"><span class="stat-value">0</span><span class="stat-label" data-label-key="severity.high">high</span></div>
+    <div class="stat" data-count="medium"><span class="stat-value">0</span><span class="stat-label" data-label-key="severity.medium">medium</span></div>
+    <div class="stat" data-count="low"><span class="stat-value">0</span><span class="stat-label" data-label-key="severity.low">low</span></div>
+  </section>
+
+  <section id="analytics" aria-labelledby="analytics-title" hidden>
+    <h2 id="analytics-title" data-i18n="analytics">Analytics</h2>
+    <div class="analytics-grid">
+      <div class="panel"><h3 data-i18n="by_severity">Severity mix</h3><div class="chart" data-chart="severity"></div></div>
+      <div class="panel"><h3 data-i18n="by_category">By category</h3><div class="chart" data-chart="category"></div></div>
+      <div class="panel"><h3 data-i18n="by_service">By service</h3><div class="chart" data-chart="service"></div></div>
+      <div class="panel"><h3 data-i18n="top_files">Files by findings</h3><div class="chart" data-chart="files"></div></div>
+    </div>
+  </section>
+
+  <div class="filters">
+    <div class="group">
+      <span class="group-label" data-i18n="severity">severity</span>
+      {{ range .Severities }}<button type="button" class="chip" data-filter="severity" data-value="{{ . }}" data-label-key="severity.{{ . }}" aria-pressed="false">{{ . }}</button>{{ end }}
+    </div>
+    <div class="group">
+      <span class="group-label" data-i18n="category">category</span>
+      {{ range .Categories }}<button type="button" class="chip" data-filter="category" data-value="{{ . }}" data-label-key="category.{{ . }}" aria-pressed="false">{{ . }}</button>{{ end }}
+    </div>
+    <div class="search">
+      <label for="search" data-i18n="search">search</label>
+      <input id="search" type="search" data-i18n-placeholder="search_placeholder" placeholder="title, file or evidence" autocomplete="off">
+    </div>
+  </div>
+
+  <h2 data-i18n="findings">Findings</h2>
+  <div id="findings">
+    {{ range .Page.Report.Findings }}
+    <article class="finding" data-severity="{{ .Severity }}" data-category="{{ .Category }}" data-title="{{ .Title }}" data-files="{{ range .Files }}{{ . }} {{ end }}" data-evidence="{{ .Evidence }}">
+      <div class="finding-head">
+        <span class="finding-id">{{ .ID }}</span>
+        <h3>{{ .Title }}</h3>
+      </div>
+      <ul class="badges">
+        <li class="severity" data-label-key="severity.{{ .Severity }}">{{ .Severity }}</li>
+        <li data-label-key="category.{{ .Category }}">{{ .Category }}</li>
+        <li><span data-i18n="service">service</span>: {{ .Service }}</li>
+      </ul>
+      {{ with .Files }}
+      <p class="label" data-i18n="files">files</p>
+      <ul class="files">
+        {{ range . }}<li>{{ . }}</li>{{ end }}
+      </ul>
+      {{ end }}
+      {{ with .Evidence }}
+      <p class="label" data-i18n="evidence">evidence</p>
+      <pre class="evidence">{{ . }}</pre>
+      {{ end }}
+      {{ with .Explanation }}<p>{{ . }}</p>{{ end }}
+      {{ with .Remediation }}<p><span class="label" data-i18n="fix">fix</span> {{ . }}</p>{{ end }}
+    </article>
+    {{ end }}
+    {{ if not .Page.Report.Findings }}<p class="empty" data-i18n="empty">No findings: nothing evidenced in the packed files.</p>{{ end }}
+  </div>
+  <p class="empty" id="no-matches" data-i18n="no_matches" hidden>No findings match the current filters.</p>
+</main>
+
+<footer data-i18n="footer">Generated by auditverse. Self-contained report: no external assets.</footer>
+
+<script>
+  const DATA = {{ .JSON }};
+
+  const I18N = {
+    en: {
+      "title": "auditverse report",
+      "repo": "repo",
+      "generated": "generated",
+      "model": "model",
+      "files_packed": "files packed",
+      "tokens": "tokens",
+      "in": "in",
+      "out": "out",
+      "counts": "Finding counts",
+      "total": "total",
+      "severity": "severity",
+      "category": "category",
+      "search": "search",
+      "search_placeholder": "title, file or evidence",
+      "findings": "Findings",
+      "service": "service",
+      "files": "files",
+      "evidence": "evidence",
+      "fix": "fix",
+      "empty": "No findings: nothing evidenced in the packed files.",
+      "no_matches": "No findings match the current filters.",
+      "footer": "Generated by auditverse. Self-contained report: no external assets.",
+      "light": "light",
+      "dark": "dark",
+      "analytics": "Analytics",
+      "by_severity": "Severity mix",
+      "by_category": "By category",
+      "by_service": "By service",
+      "top_files": "Files by findings",
+      "unassigned": "unassigned",
+      "toggle_theme": "Toggle theme",
+      "severity.critical": "critical",
+      "severity.high": "high",
+      "severity.medium": "medium",
+      "severity.low": "low",
+      "category.env_leak": "env_leak",
+      "category.port_mismatch": "port_mismatch",
+      "category.secret_default": "secret_default",
+      "category.config_drift": "config_drift",
+      "category.other": "other"
+    },
+    id: {
+      "title": "laporan auditverse",
+      "repo": "repositori",
+      "generated": "dibuat",
+      "model": "model",
+      "files_packed": "berkas dikemas",
+      "tokens": "token",
+      "in": "masuk",
+      "out": "keluar",
+      "counts": "Jumlah temuan",
+      "total": "total",
+      "severity": "keparahan",
+      "category": "kategori",
+      "search": "cari",
+      "search_placeholder": "judul, berkas, atau bukti",
+      "findings": "Temuan",
+      "service": "layanan",
+      "files": "berkas",
+      "evidence": "bukti",
+      "fix": "perbaikan",
+      "empty": "Tidak ada temuan: tidak ada bukti pada berkas yang dikemas.",
+      "no_matches": "Tidak ada temuan yang cocok dengan filter saat ini.",
+      "footer": "Dibuat oleh auditverse. Laporan mandiri: tanpa aset eksternal.",
+      "light": "terang",
+      "dark": "gelap",
+      "analytics": "Analitik",
+      "by_severity": "Komposisi keparahan",
+      "by_category": "Per kategori",
+      "by_service": "Per layanan",
+      "top_files": "Berkas per temuan",
+      "unassigned": "belum ditentukan",
+      "toggle_theme": "Ganti tema",
+      "severity.critical": "kritis",
+      "severity.high": "tinggi",
+      "severity.medium": "sedang",
+      "severity.low": "rendah",
+      "category.env_leak": "kebocoran env",
+      "category.port_mismatch": "port tidak cocok",
+      "category.secret_default": "rahasia bawaan",
+      "category.config_drift": "pergeseran konfigurasi",
+      "category.other": "lainnya"
+    }
+  };
+
+  function store(key, value) {
+    try { localStorage.setItem(key, value); } catch (e) {}
+  }
+  function load(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  }
+
+  let lang = load("auditverse-lang") || ((navigator.language || "en").toLowerCase().indexOf("id") === 0 ? "id" : "en");
+
+  function t(key) {
+    return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+  }
+
+  const themeButton = document.getElementById("theme");
+
+  function theme() {
+    return document.documentElement.dataset.theme === "light" ? "light" : "dark";
+  }
+
+  function updateThemeButton() {
+    themeButton.textContent = theme() === "light" ? "☀ " + t("light") : "☾ " + t("dark");
+    themeButton.setAttribute("aria-label", t("toggle_theme"));
+  }
+
+  function localize() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll("[data-i18n]").forEach(function (el) { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach(function (el) { el.placeholder = t(el.dataset.i18nPlaceholder); });
+    document.querySelectorAll("[data-i18n-label]").forEach(function (el) { el.setAttribute("aria-label", t(el.dataset.i18nLabel)); });
+    document.querySelectorAll("[data-label-key]").forEach(function (el) { el.textContent = t(el.dataset.labelKey); });
+    document.getElementById("lang").value = lang;
+    updateThemeButton();
+  }
+
+  (function () {
+    const report = DATA.report;
+    const counts = { critical: 0, high: 0, medium: 0, low: 0 };
+    report.findings.forEach(function (f) {
+      if (counts[f.severity] !== undefined) counts[f.severity] += 1;
+    });
+    document.querySelectorAll("[data-count]").forEach(function (el) {
+      const key = el.dataset.count;
+      el.querySelector(".stat-value").textContent = key === "total" ? report.findings.length : counts[key];
+    });
+
+    const items = Array.from(document.querySelectorAll(".finding")).map(function (card) {
+      return {
+        card: card,
+        hay: (card.dataset.title + " " + card.dataset.files + " " + card.dataset.evidence).toLowerCase()
+      };
+    });
+    const noMatches = document.getElementById("no-matches");
+    const search = document.getElementById("search");
+    const active = { severity: null, category: null };
+
+    function apply() {
+      const q = search.value.trim().toLowerCase();
+      let shown = 0;
+      items.forEach(function (item) {
+        const ok = (!active.severity || item.card.dataset.severity === active.severity)
+          && (!active.category || item.card.dataset.category === active.category)
+          && (!q || item.hay.indexOf(q) !== -1);
+        item.card.hidden = !ok;
+        if (ok) shown += 1;
+      });
+      noMatches.hidden = shown > 0 || items.length === 0;
+    }
+
+    document.addEventListener("click", function (event) {
+      const button = event.target.closest("[data-filter]");
+      if (!button) return;
+      const key = button.dataset.filter;
+      const value = button.dataset.value;
+      active[key] = active[key] === value ? null : value;
+      syncPressed();
+      apply();
+    });
+
+    function syncPressed() {
+      document.querySelectorAll("[data-filter]").forEach(function (el) {
+        el.setAttribute("aria-pressed", String(el.dataset.value === active[el.dataset.filter]));
+      });
+    }
+
+    const charts = {};
+    document.querySelectorAll("[data-chart]").forEach(function (el) { charts[el.dataset.chart] = el; });
+    const analytics = document.getElementById("analytics");
+    const SEVERITIES = Array.from(document.querySelectorAll('[data-filter="severity"]')).map(function (el) { return el.dataset.value; });
+    const CATEGORIES = Array.from(document.querySelectorAll('[data-filter="category"]')).map(function (el) { return el.dataset.value; });
+
+    function countBy(list, key) {
+      const result = {};
+      list.forEach(function (item) {
+        const k = key(item);
+        result[k] = (result[k] || 0) + 1;
+      });
+      return result;
+    }
+
+    function tally(values) {
+      const merged = new Map();
+      values.forEach(function (value) { merged.set(value, (merged.get(value) || 0) + 1); });
+      return Array.from(merged, function (pair) { return { name: pair[0], count: pair[1] }; })
+        .sort(function (a, b) { return b.count - a.count || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
+    }
+
+    function renderRows(chart, entries) {
+      chart.textContent = "";
+      const max = Math.max(1, ...entries.map(function (e) { return e.count; }));
+      const total = report.findings.length;
+      entries.forEach(function (entry) {
+        const row = document.createElement("div");
+        row.className = "bar-row";
+        const name = document.createElement("span");
+        name.className = "name";
+        name.textContent = entry.name;
+        name.title = entry.name;
+        const track = document.createElement("span");
+        track.className = "track";
+        const bar = document.createElement(entry.filter ? "button" : "span");
+        bar.className = "bar";
+        bar.style.width = (entry.count / max * 100) + "%";
+        const label = entry.name + ": " + entry.count + " (" + Math.round(entry.count / total * 100) + "%)";
+        bar.title = label;
+        if (entry.filter) {
+          bar.type = "button";
+          bar.dataset.filter = entry.filter;
+          bar.dataset.value = entry.value;
+          bar.setAttribute("aria-pressed", "false");
+          bar.setAttribute("aria-label", label);
+        }
+        if (entry.sev) bar.dataset.sev = entry.sev;
+        const num = document.createElement("span");
+        num.className = "num";
+        num.textContent = entry.count;
+        track.appendChild(bar);
+        row.appendChild(name);
+        row.appendChild(track);
+        row.appendChild(num);
+        chart.appendChild(row);
+      });
+    }
+
+    function renderAnalytics() {
+      analytics.hidden = report.findings.length === 0;
+      if (analytics.hidden) return;
+      renderRows(charts.severity, SEVERITIES.filter(function (s) { return counts[s]; }).map(function (s) {
+        return { name: t("severity." + s), count: counts[s], filter: "severity", value: s, sev: s };
+      }));
+      const byCategory = countBy(report.findings, function (f) { return f.category; });
+      renderRows(charts.category, CATEGORIES.filter(function (c) { return byCategory[c]; }).map(function (c) {
+        return { name: t("category." + c), count: byCategory[c], filter: "category", value: c };
+      }));
+      const services = tally(report.findings.map(function (f) { return f.service || t("unassigned"); }));
+      charts.service.closest(".panel").hidden = services.length === 0;
+      renderRows(charts.service, services);
+      const files = tally(report.findings.flatMap(function (f) { return f.files || []; }));
+      charts.files.closest(".panel").hidden = files.length === 0;
+      renderRows(charts.files, files);
+      syncPressed();
+    }
+    search.addEventListener("input", apply);
+    apply();
+
+    themeButton.addEventListener("click", function () {
+      const next = theme() === "light" ? "dark" : "light";
+      document.documentElement.dataset.theme = next;
+      store("auditverse-theme", next);
+      updateThemeButton();
+    });
+    document.getElementById("lang").addEventListener("change", function (event) {
+      lang = event.target.value;
+      store("auditverse-lang", lang);
+      localize();
+      renderAnalytics();
+    });
+    localize();
+    renderAnalytics();
+  })();
+</script>
+</body>
+</html>
