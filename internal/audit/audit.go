@@ -26,6 +26,7 @@ type Options struct {
 	MaxTotalBytes   int64
 	DryRun          bool
 	PromptOut       string
+	PDF             string
 }
 
 // Run packs the repo, asks the model for findings and writes the HTML report.
@@ -91,7 +92,6 @@ func Run(ctx context.Context, opts Options) error {
 	if err != nil {
 		return fmt.Errorf("create %s: %w", opts.Out, err)
 	}
-	defer out.Close()
 	page := report.Page{
 		Report: rep,
 		Meta: report.Meta{
@@ -105,13 +105,27 @@ func Run(ctx context.Context, opts Options) error {
 		},
 	}
 	if err := report.Render(out, page); err != nil {
+		out.Close()
 		return fmt.Errorf("render %s: %w", opts.Out, err)
+	}
+	// Close before the browser reads the HTML: on Windows an open handle blocks it.
+	if err := out.Close(); err != nil {
+		return fmt.Errorf("close %s: %w", opts.Out, err)
+	}
+	if opts.PDF != "" {
+		if err := report.PDF(ctx, opts.Out, opts.PDF); err != nil {
+			return err
+		}
 	}
 
 	counts := rep.CountBySeverity()
-	fmt.Printf("wrote %s: %d findings (critical %d, high %d, medium %d, low %d), %d files packed, tokens in %d / out %d\n",
+	extra := ""
+	if opts.PDF != "" {
+		extra = ", pdf " + opts.PDF
+	}
+	fmt.Printf("wrote %s: %d findings (critical %d, high %d, medium %d, low %d), %d files packed, tokens in %d / out %d%s\n",
 		opts.Out, len(rep.Findings), counts[findings.SeverityCritical], counts[findings.SeverityHigh],
 		counts[findings.SeverityMedium], counts[findings.SeverityLow], len(packed.Files),
-		usage.PromptTokens, usage.CompletionTokens)
+		usage.PromptTokens, usage.CompletionTokens, extra)
 	return nil
 }
