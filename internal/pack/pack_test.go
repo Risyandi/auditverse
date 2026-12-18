@@ -60,6 +60,21 @@ func TestRepoSkipsBinaryContent(t *testing.T) {
 	}
 }
 
+func TestRepoRejectsNonDirectory(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "main.go")
+	if err := os.WriteFile(file, []byte("package main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Repo(file, Options{})
+	if err == nil || !strings.Contains(err.Error(), "is not a directory") {
+		t.Fatalf("Repo(file) err = %v, want is not a directory", err)
+	}
+	if _, err := Repo(filepath.Join(dir, "missing"), Options{}); err == nil {
+		t.Fatal("Repo(missing) = nil error, want one")
+	}
+}
+
 func TestRepoMaxFileBytes(t *testing.T) {
 	res, err := Repo(filepath.Join("testdata", "sample-repo"), Options{MaxFileBytes: 1, MaxTotalBytes: 1 << 30})
 	if err != nil {

@@ -75,9 +75,17 @@ func Repo(root string, opts Options) (Result, error) {
 		opts.MaxTotalBytes = defaultMaxTotalBytes
 	}
 
+	info, err := os.Stat(root)
+	if err != nil {
+		return Result{}, err
+	}
+	if !info.IsDir() {
+		return Result{}, fmt.Errorf("%s is not a directory", root)
+	}
+
 	res := Result{Root: root}
 	var buf strings.Builder
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
