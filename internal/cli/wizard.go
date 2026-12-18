@@ -4,7 +4,6 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -50,48 +49,64 @@ func RepoDirs(dir string) []string {
 	return dirs
 }
 
-// Limits for the repo prompt's "@" autocomplete.
-const (
-	maxSuggestDepth = 3
-	maxSuggestions  = 200
-)
+// maxSuggestions caps how many entries a completion lists.
+const maxSuggestions = 200
 
-// repoSuggestions lists "@"-prefixed directory paths under root for the repo
-// prompt's autocomplete. Errors are ignored: the hint is optional.
-func repoSuggestions(root string) []string {
-	var out []string
-	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			if d != nil && d.IsDir() {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		if !d.IsDir() || path == root {
-			return nil
-		}
-		if skipSuggestionDir(d.Name()) {
-			return fs.SkipDir
-		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return nil
-		}
-		rel = filepath.ToSlash(rel)
-		if strings.Count(rel, "/") >= maxSuggestDepth {
-			return fs.SkipDir
-		}
-		out = append(out, "@"+rel)
-		if len(out) == maxSuggestions {
-			return fs.SkipAll
-		}
+// dirsIn lists the immediate subdirectories of dir, skipping hidden,
+// node_modules and vendor entries, sorted by name, capped at 200.
+// It returns nil on any error.
+func dirsIn(dir string) []string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
 		return nil
-	})
+	}
+	var out []string
+	for _, e := range entries {
+		name := e.Name()
+		if !e.IsDir() || strings.HasPrefix(name, ".") || name == "node_modules" || name == "vendor" {
+			continue
+		}
+		out = append(out, name)
+		if len(out) == maxSuggestions {
+			break
+		}
+	}
 	return out
 }
 
-func skipSuggestionDir(name string) bool {
-	return strings.HasPrefix(name, ".") || name == "node_modules" || name == "vendor"
+// pathSuggestions completes a typed path: for `C:\bla` it lists the
+// directories under `C:\` whose name starts with `bla` (prefix kept, case
+// insensitive, matching the textinput's own suggestion rule), each ending in
+// a separator so the next keystroke lists its children.
+func pathSuggestions(input string) []string {
+	if input == "" {
+		return nil
+	}
+	input = filepath.FromSlash(input)
+	sep := string(os.PathSeparator)
+	idx := strings.LastIndex(input, sep)
+	var base, partial string
+	if idx >= 0 {
+		base, partial = input[:idx+1], input[idx+1:]
+	} else {
+		partial = input
+	}
+	dir := base
+	if dir == "" {
+		dir = "."
+	}
+	names := dirsIn(dir)
+	if names == nil {
+		return nil
+	}
+	lower := strings.ToLower(partial)
+	var out []string
+	for _, name := range names {
+		if strings.HasPrefix(strings.ToLower(name), lower) {
+			out = append(out, base+name+sep)
+		}
+	}
+	return out
 }
 
 // resolveRepo turns an "@" autocomplete answer into a path.
@@ -151,35 +166,53 @@ func Wizard(opts audit.Options, tty bool) (audit.Options, error) {
 	if askRepo {
 		repo = "."
 	}
-	dirs := RepoDirs(repo)
-	repoHint := "Type @ to pick a folder (ctrl+e completes, up/down cycles). "
-	if len(dirs) > 0 {
-		repoHint += "Subdirectories: " + strings.Join(dirs, ", ")
-	} else {
-		repoHint += "Press enter to audit the current directory."
-	}
+	repoHint := "Type or paste any path (C:\\folder\\repo, /home/me/repo). Tab completes, up/down cycles. Press enter to audit the current directory."
 
 	out := opts.Out
 	pdf := opts.PDF
 	model := opts.Model
 	effort := opts.ReasoningEffort
 	dry := opts.DryRun
-	var key, choice, other string
+	var key, choice, other, picked string
+	var browse bool
 
-	_, _ = dotenv.Load(".env")
+	repoPath := repo
+	if askRepo {
+		repoPath = resolveRepo(repo)
+	}
+	_, _ = dotenv.Load(filepath.Join(repoPath, ".env"))
 	askKey := os.Getenv("SUBQ_API_KEY") == ""
 	askModel := model == ""
 
 	var groups []*huh.Group
 	if askRepo {
+		if tty {
+			groups = append(groups, huh.NewGroup(
+				huh.NewConfirm().Title("Browse for the repository folder interactively?").Value(&browse),
+			))
+		}
 		groups = append(groups, huh.NewGroup(
 			huh.NewInput().Title("Repository to audit").Description(repoHint).Placeholder(".").Value(&repo).
-				Suggestions(repoSuggestions(".")).
+				SuggestionsFunc(func() []string { return pathSuggestions(repo) }, &repo).
 				Validate(func(p string) error {
-					_, err := os.Stat(resolveRepo(p))
-					return err
+					path := resolveRepo(p)
+					info, err := os.Stat(path)
+					if err != nil {
+						return err
+					}
+					if !info.IsDir() {
+						return fmt.Errorf("%s is not a directory", path)
+					}
+					return nil
 				}),
 		))
+		if tty {
+			groups = append(groups, huh.NewGroup(
+				huh.NewFilePicker().Title("Repository to audit").
+					CurrentDirectory(repo).FileAllowed(false).DirAllowed(true).ShowHidden(false).
+					Value(&picked),
+			).WithHideFunc(func() bool { return !browse }))
+		}
 	}
 	if out == "" {
 		groups = append(groups, huh.NewGroup(
@@ -242,6 +275,9 @@ func Wizard(opts audit.Options, tty bool) (audit.Options, error) {
 	}
 
 	if askRepo {
+		if browse && picked != "" {
+			repo = picked
+		}
 		opts.Repo = resolveRepo(repo)
 	}
 	if opts.Out == "" {
@@ -256,7 +292,7 @@ func Wizard(opts audit.Options, tty bool) (audit.Options, error) {
 	// Accessible mode cannot read a password (no tty), so key may still be empty;
 	// audit.Run then reports the missing key instead of .env getting a blank line.
 	if askKey && strings.TrimSpace(key) != "" {
-		if err := saveAPIKey(".", key); err != nil {
+		if err := saveAPIKey(opts.Repo, key); err != nil {
 			return opts, err
 		}
 	}

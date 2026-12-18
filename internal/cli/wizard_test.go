@@ -29,23 +29,40 @@ func TestRepoDirs(t *testing.T) {
 	}
 }
 
-func TestRepoSuggestions(t *testing.T) {
+// suggestionRoot builds alpha, beta, .hidden, node_modules and vendor dirs.
+func suggestionRoot(t *testing.T) string {
+	t.Helper()
 	root := t.TempDir()
-	// @a, @a/b, @a/b/c included; @a/b/c/d pruned; hidden and noise dirs skipped.
-	for _, rel := range []string{"a/b/c/d", ".hidden/x", "node_modules/x", "vendor/x"} {
-		if err := os.MkdirAll(filepath.Join(root, filepath.FromSlash(rel)), 0o700); err != nil {
+	for _, name := range []string{"alpha", "beta", ".hidden", "node_modules", "vendor"} {
+		if err := os.Mkdir(filepath.Join(root, name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(root, "a", "f.txt"), nil, 0o600); err != nil {
-		t.Fatal(err)
+	return root
+}
+
+func TestDirsIn(t *testing.T) {
+	root := suggestionRoot(t)
+	if got, want := dirsIn(root), []string{"alpha", "beta"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("dirsIn = %v, want %v", got, want)
 	}
-	want := []string{"@a", "@a/b", "@a/b/c"}
-	if got := repoSuggestions(root); !reflect.DeepEqual(got, want) {
-		t.Errorf("repoSuggestions = %v, want %v", got, want)
+	if got := dirsIn(filepath.Join(root, "missing")); got != nil {
+		t.Errorf("dirsIn(missing) = %v, want nil", got)
 	}
-	if got := repoSuggestions(filepath.Join(root, "missing")); got != nil {
-		t.Errorf("repoSuggestions(missing) = %v, want nil", got)
+}
+
+func TestPathSuggestions(t *testing.T) {
+	root := suggestionRoot(t)
+	sep := string(os.PathSeparator)
+	if got, want := pathSuggestions(filepath.Join(root, "al")), []string{filepath.Join(root, "alpha") + sep}; !reflect.DeepEqual(got, want) {
+		t.Errorf("pathSuggestions(al) = %v, want %v", got, want)
+	}
+	want := []string{filepath.Join(root, "alpha") + sep, filepath.Join(root, "beta") + sep}
+	if got := pathSuggestions(root + sep); !reflect.DeepEqual(got, want) {
+		t.Errorf("pathSuggestions(root/) = %v, want %v", got, want)
+	}
+	if got := pathSuggestions(""); got != nil {
+		t.Errorf("pathSuggestions(\"\") = %v, want nil", got)
 	}
 }
 
