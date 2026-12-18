@@ -187,6 +187,22 @@
     .search input { min-width: 0; width: 100%; }
     .bar-row { grid-template-columns: 5.5rem 1fr auto; }
   }
+  /* PDF export: headless Chrome/Edge prints this page, so keep the theme
+     colors, drop only the controls, and never clip a chart or a card. */
+  @media print {
+    @page { size: A4; margin: 14mm; }
+    body { max-width: none; padding: 0; }
+    .controls, .filters, #theme, #lang, #search { display: none; }
+    .panel, .finding, .stat { break-inside: avoid; }
+    .finding { break-before: auto; }
+    #analytics { break-after: page; }
+    header { break-after: avoid; }
+    footer { break-before: avoid; }
+    .chart { max-height: none; overflow: visible; }
+    pre.evidence { overflow: visible; white-space: pre-wrap; }
+    /* Backgrounds (bars, badges, stat cards) are off in print by default. */
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
 </style>
 </head>
 <body>
