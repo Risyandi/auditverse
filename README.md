@@ -8,6 +8,7 @@ Whole-repo auditor: packs a repository into one prompt and generates an interact
 export SUBQ_API_KEY=sk-...        # PowerShell: $env:SUBQ_API_KEY="sk-..."
 go build -o bin/auditverse ./cmd/auditverse
 ./bin/auditverse -repo /path/to/repo -out report.html   # then open report.html
+./bin/auditverse -repo /path/to/repo -out report.html -pdf report.pdf   # HTML + PDF (needs Chrome or Edge)
 ./bin/auditverse   # interactive wizard: pick repo, model, options
 ```
 
