@@ -25,6 +25,7 @@ func run() error {
 	interactive := flag.Bool("interactive", false, "ask for options interactively")
 	flag.StringVar(&opts.Repo, "repo", ".", "repository to audit")
 	flag.StringVar(&opts.Out, "out", "report.html", "HTML report path")
+	flag.StringVar(&opts.PDF, "pdf", "", "also write a PDF of the report to this path")
 	flag.StringVar(&opts.Model, "model", subq.DefaultModel, "SubQ model ID")
 	flag.StringVar(&opts.APIURL, "api-url", subq.DefaultBaseURL, "SubQ API base URL")
 	flag.IntVar(&opts.MaxTokens, "max-tokens", 32000, "completion token budget")
