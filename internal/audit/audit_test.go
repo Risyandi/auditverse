@@ -84,25 +84,25 @@ func TestRunEndToEnd(t *testing.T) {
 }
 
 func TestRunReadsDotEnv(t *testing.T) {
-	t.Chdir(t.TempDir())
 	t.Setenv("SUBQ_API_KEY", "")
-	if err := os.WriteFile(".env", []byte("SUBQ_API_KEY=from-dotenv\n"), 0o644); err != nil {
+	repo := tempRepo(t)
+	if err := os.WriteFile(filepath.Join(repo, ".env"), []byte("SUBQ_API_KEY=from-dotenv\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	assertAuthKey(t, "Bearer from-dotenv")
+	assertAuthKey(t, "Bearer from-dotenv", repo)
 }
 
 func TestRunEnvBeatsDotEnv(t *testing.T) {
-	t.Chdir(t.TempDir())
 	t.Setenv("SUBQ_API_KEY", "from-env")
-	if err := os.WriteFile(".env", []byte("SUBQ_API_KEY=from-dotenv\n"), 0o644); err != nil {
+	repo := tempRepo(t)
+	if err := os.WriteFile(filepath.Join(repo, ".env"), []byte("SUBQ_API_KEY=from-dotenv\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	assertAuthKey(t, "Bearer from-env")
+	assertAuthKey(t, "Bearer from-env", repo)
 }
 
 // assertAuthKey runs one audit against a fake server and checks the auth header.
-func assertAuthKey(t *testing.T, wantAuth string) {
+func assertAuthKey(t *testing.T, wantAuth, repo string) {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if got := r.Header.Get("Authorization"); got != wantAuth {
@@ -113,7 +113,7 @@ func assertAuthKey(t *testing.T, wantAuth string) {
 	defer srv.Close()
 
 	err := Run(context.Background(), Options{
-		Repo:      tempRepo(t),
+		Repo:      repo,
 		Out:       filepath.Join(t.TempDir(), "report.html"),
 		APIURL:    srv.URL + "/v1",
 		MaxTokens: 1000,

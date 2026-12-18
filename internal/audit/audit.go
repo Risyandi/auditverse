@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/Risyandi/auditverse/internal/dotenv"
@@ -63,7 +64,7 @@ func Run(ctx context.Context, opts Options) error {
 		return nil
 	}
 
-	if _, err := dotenv.Load(".env"); err != nil {
+	if _, err := dotenv.Load(filepath.Join(opts.Repo, ".env")); err != nil {
 		return fmt.Errorf(".env: %w", err)
 	}
 	apiKey := os.Getenv("SUBQ_API_KEY")
