@@ -17,7 +17,8 @@ import (
 )
 
 // Banner is the ASCII wordmark printed before the wizard.
-const Banner = ` █████╗ ██╗   ██╗██████╗ ██╗████████╗██╗   ██╗███████╗██████╗ ███████╗███████╗
+const Banner = ` 
+ █████╗ ██╗   ██╗██████╗ ██╗████████╗██╗   ██╗███████╗██████╗ ███████╗███████╗
 ██╔══██╗██║   ██║██╔══██╗██║╚══██╔══╝██║   ██║██╔════╝██╔══██╗██╔════╝██╔════╝
 ███████║██║   ██║██║  ██║██║   ██║   ██║   ██║█████╗  ██████╔╝███████╗█████╗
 ██╔══██║██║   ██║██║  ██║██║   ██║   ╚██╗ ██╔╝██╔══╝  ██╔══██╗╚════██║██╔══╝
@@ -159,6 +160,7 @@ func Wizard(opts audit.Options, tty bool) (audit.Options, error) {
 	}
 
 	out := opts.Out
+	pdf := opts.PDF
 	model := opts.Model
 	effort := opts.ReasoningEffort
 	dry := opts.DryRun
@@ -182,6 +184,11 @@ func Wizard(opts audit.Options, tty bool) (audit.Options, error) {
 	if out == "" {
 		groups = append(groups, huh.NewGroup(
 			huh.NewInput().Title("Report path").Description("Press enter for report.html").Value(&out),
+		))
+	}
+	if pdf == "" {
+		groups = append(groups, huh.NewGroup(
+			huh.NewInput().Title("PDF path").Description("Optional: press enter to skip the PDF export").Value(&pdf),
 		))
 	}
 	if askKey || askModel {
@@ -242,6 +249,9 @@ func Wizard(opts audit.Options, tty bool) (audit.Options, error) {
 		if opts.Out == "" {
 			opts.Out = "report.html"
 		}
+	}
+	if opts.PDF == "" {
+		opts.PDF = pdf
 	}
 	// Accessible mode cannot read a password (no tty), so key may still be empty;
 	// audit.Run then reports the missing key instead of .env getting a blank line.
