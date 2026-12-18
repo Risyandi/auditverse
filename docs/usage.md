@@ -17,7 +17,7 @@ go build -o bin/auditverse ./cmd/auditverse
 
 ## API key
 
-The CLI reads `SUBQ_API_KEY` from the process environment. It also reads `.env` from the working directory (not from `-repo`) when the variable is not already set; a value in the environment always wins. You can also set it in your shell:
+The CLI reads `SUBQ_API_KEY` from the process environment. It also reads `.env` from the audited repo directory (`-repo`) when the variable is not already set; a value in the environment always wins. You can also set it in your shell:
 
 PowerShell:
 
@@ -49,6 +49,8 @@ Running `auditverse` with no flags at all opens a wizard (branding banner, arrow
 ./bin/auditverse                          # wizard
 ./bin/auditverse -interactive -repo .     # wizard, but never asks for the repo
 ```
+
+At the repository prompt you can type or paste any path (`C:\folder\repo`, `/home/me/repo`): Tab completes directory names (case-insensitive prefix, up/down cycles) and enter with an empty answer audits the current directory. On a terminal the wizard also offers to browse for the folder interactively with arrow keys; on a piped (non-tty) run only the typed path is used. A path that does not exist or is not a directory is rejected in the prompt with the error, before anything is packed.
 
 Ctrl+C cancels the wizard with `wizard cancelled` and no report is written.
 
