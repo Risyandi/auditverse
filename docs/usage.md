@@ -60,6 +60,7 @@ The output is one self-contained HTML file (inline CSS/JS, no external assets), 
 |---|---|---|
 | `-repo` | `.` | Repository to audit |
 | `-out` | `report.html` | HTML report path |
+| `-pdf` | empty | Also write a PDF of the report to this path (needs Chrome or Edge) |
 | `-model` | `subq-savant-1.4` | SubQ model ID |
 | `-api-url` | `https://api.subq.ai/v1` | SubQ API base URL |
 | `-max-tokens` | `32000` | Completion token budget |
@@ -69,6 +70,24 @@ The output is one self-contained HTML file (inline CSS/JS, no external assets), 
 | `-dry-run` | `false` | Print what would be sent, without calling the API |
 | `-prompt-out` | empty | Write the assembled prompt to this file (with `-dry-run`) |
 | `-interactive` | `false` | Ask for options interactively, even when other flags are given |
+
+## PDF export
+
+Add `-pdf` to also print the report to PDF:
+
+```sh
+./bin/auditverse -repo /path/to/repo -out report.html -pdf report.pdf
+```
+
+The PDF is produced by the headless Chrome or Edge already installed on the machine (no extra Go dependency): the HTML report is written first, then the browser prints it. The dashboard with its chart numbers comes first, then every finding card, kept whole across page breaks.
+
+Chrome and Edge are searched in their usual install locations (`ProgramFiles`, `ProgramFiles(x86)`, `LocalAppData` on Windows; `/Applications` on macOS; `google-chrome`, `chromium`, `microsoft-edge` on `PATH` elsewhere). To use another browser binary:
+
+```sh
+export AUDITVERSE_BROWSER=/path/to/chrome   # PowerShell: $env:AUDITVERSE_BROWSER="C:\path\chrome.exe"
+```
+
+The wizard asks for a PDF path too; press enter to skip it. `-dry-run` never renders a report, so it never writes a PDF.
 
 ## Dry run before spending tokens
 
@@ -115,5 +134,7 @@ Failures exit non-zero with one of:
 | `invalid reasoning effort "x" (want low, high, or max)` | Bad `-reasoning` value |
 | `pack <path>: ...` | Repo path missing or unreadable |
 | `findings: invalid model output: ...` | Model output was not valid JSON or failed validation (empty/duplicate id, invalid severity/category, empty title) |
+| `pdf: no Chrome or Edge found (set AUDITVERSE_BROWSER to a browser executable)` | `-pdf` was given but no Chrome/Edge was found; the HTML report is still written |
+| `pdf: <browser>: ...` | The browser failed to print the PDF (its output is included); a partial PDF is removed |
 
 The report file is only created after the model response parses, so a failure never leaves a half-written report.
